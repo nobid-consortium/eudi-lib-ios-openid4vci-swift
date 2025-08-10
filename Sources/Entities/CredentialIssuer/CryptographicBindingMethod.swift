@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum CryptographicBindingMethod: Codable, Equatable {
   case jwk
@@ -43,6 +44,7 @@ public enum CryptographicBindingMethod: Codable, Equatable {
       if stringValue.hasPrefix("did") {
         self = .did(method: stringValue)
       } else {
+          NobidLogger.error("CryptographicBindingMethod: Unknown cryptographic binding method: \(stringValue); Should be one of: jwk, x5c, cose_key, mso, or did*")
         throw ValidationError.error(reason: "Unknown cryptographic binding method: \(stringValue)")
       }
     }
@@ -78,6 +80,7 @@ public enum CryptographicBindingMethod: Codable, Equatable {
       if method.hasPrefix("did") {
         self = .did(method: method)
       } else {
+          NobidLogger.error("CryptographicBindingMethod: Unknown cryptographic binding method: \(method); Should be one of: jwk, x5c, cose_key, mso, or did*")
         throw ValidationError.error(reason: "Unknown cryptographic binding method: \(method)")
       }
     }

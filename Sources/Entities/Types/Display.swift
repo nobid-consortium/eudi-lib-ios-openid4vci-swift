@@ -15,6 +15,7 @@
  */
 import Foundation
 import SwiftyJSON
+import nobid_core
 
 public struct Display: Codable, Equatable {
   public let name: String?
@@ -22,6 +23,7 @@ public struct Display: Codable, Equatable {
   public let logo: Logo?
   public let description: String?
   public let backgroundColor: String?
+  public let backgroundImage: URL?
   public let textColor: String?
   
   enum CodingKeys: String, CodingKey {
@@ -31,6 +33,7 @@ public struct Display: Codable, Equatable {
     case description
     case backgroundColor = "background_color"
     case textColor = "text_color"
+    case backgroundImage = "background_image"
   }
   
   public init(
@@ -39,7 +42,8 @@ public struct Display: Codable, Equatable {
     logo: Logo? = nil,
     description: String? = nil,
     backgroundColor: String? = nil,
-    textColor: String? = nil
+    textColor: String? = nil,
+    backgroundImage: URL? = nil
   ) {
     self.name = name
     self.locale = Locale(identifier: locale ?? "en_US")
@@ -47,6 +51,7 @@ public struct Display: Codable, Equatable {
     self.description = description
     self.backgroundColor = backgroundColor
     self.textColor = textColor
+    self.backgroundImage = backgroundImage
   }
   
   public init(
@@ -55,7 +60,8 @@ public struct Display: Codable, Equatable {
     logo: Logo? = nil,
     description: String? = nil,
     backgroundColor: String? = nil,
-    textColor: String? = nil
+    textColor: String? = nil,
+    backgroundImage: URL? = nil
   ) {
     self.name = name
     self.locale = locale
@@ -63,6 +69,7 @@ public struct Display: Codable, Equatable {
     self.description = description
     self.backgroundColor = backgroundColor
     self.textColor = textColor
+    self.backgroundImage = backgroundImage
   }
 }
 
@@ -89,7 +96,9 @@ public extension Display {
       let container = try decoder.container(keyedBy: CodingKeys.self)
       if let urlString = try? container.decode(String.self, forKey: .uri) {
         uri = URL(string: urlString)
+        NobidLogger.debug("[meta] display: Decoder: Logo(uri/alt_text): url=\(urlString); uri=\(String(describing: uri))")
       } else {
+        NobidLogger.error("[meta] display: Decoder: Logo(uri/alt_text) URL NOT PROVIDED!")
         uri = nil
       }
       alternativeText = try? container.decode(String.self, forKey: .alternativeText)
@@ -99,7 +108,9 @@ public extension Display {
       var uri: URL?
       if let urlString = json["url"].string {
         uri = URL(string: urlString)
+          NobidLogger.debug("[meta] display: JSON: Logo URL: url=\(urlString); uri=\(String(describing: uri))")
       } else {
+          NobidLogger.error("[meta] display: JSON: Logo URL NOT PROVIDED!")
         uri = nil
       }
       
@@ -118,6 +129,7 @@ public extension Display {
       description:json["description"].stringValue,
       backgroundColor: json["background_color"].stringValue,
       textColor: json["text_color"].stringValue
+      //backgroundImage: json["background_image"].url
     )
   }
   
@@ -129,9 +141,13 @@ public extension Display {
     locale = Locale(identifier: localeString ?? "en_us")
     
     logo = try container.decodeIfPresent(Logo.self, forKey: .logo)
+    NobidLogger.debug("[meta] display: DECODED: Logo URL: logo=\(logo?.uri)")
     description = try container.decodeIfPresent(String.self, forKey: .description)
     backgroundColor = try container.decodeIfPresent(String.self, forKey: .backgroundColor)
     textColor = try container.decodeIfPresent(String.self, forKey: .textColor)
+    let backgroundImageElement = try container.decodeIfPresent(Logo.self, forKey: .backgroundImage)
+    backgroundImage = backgroundImageElement?.uri
+    NobidLogger.debug("[meta] display: DECODED: background_image/uri=\(backgroundImage?.absoluteString ?? "nil")")
   }
   
   func encode(to encoder: Encoder) throws {
@@ -142,5 +158,6 @@ public extension Display {
     try container.encodeIfPresent(description, forKey: .description)
     try container.encodeIfPresent(backgroundColor, forKey: .backgroundColor)
     try container.encodeIfPresent(textColor, forKey: .textColor)
+    try container.encodeIfPresent(backgroundImage, forKey: .backgroundImage)
   }
 }

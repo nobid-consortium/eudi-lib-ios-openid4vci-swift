@@ -15,6 +15,7 @@
  */
 import Foundation
 import JOSESwift
+import nobid_core
 
 public protocol IssuerType {
   
@@ -84,7 +85,9 @@ public actor Issuer: IssuerType {
   private let issuanceRequester: IssuanceRequesterType
   private let deferredIssuanceRequester: IssuanceRequesterType
   private let notifyIssuer: NotifyIssuerType
-  
+  public let isIPSZflow: Bool
+  public let signerService: NobidSignerService
+
   public init(
     authorizationServerMetadata: IdentityAndAccessManagementMetadata,
     issuerMetadata: CredentialIssuerMetadata,
@@ -94,19 +97,29 @@ public actor Issuer: IssuerType {
     requesterPoster: PostingType = Poster(),
     deferredRequesterPoster: PostingType = Poster(),
     notificationPoster: PostingType = Poster(),
-    dpopConstructor: DPoPConstructorType? = nil
+    dpopConstructor: DPoPConstructorType? = nil,
+    isIPSZflow: Bool,
+    signerService: NobidSignerService
   ) throws {
     self.authorizationServerMetadata = authorizationServerMetadata
     self.issuerMetadata = issuerMetadata
     self.config = config
-    
+    self.isIPSZflow = isIPSZflow
+    self.signerService = signerService
+
+      let dpopConstructor: DPoPConstructorType? = dpopConstructor ?? config.dPoPConstructor
+      NobidLogger.debug("[IPSZ][dPoP] Issuer.init: dPoPConstructor: \(dpopConstructor == nil ? "NIL" : "NOT NIL")")
+      
+      NobidLogger.debug("VCI: Issuer.init: 1: ")
     authorizer = try AuthorizationServerClient(
       parPoster: parPoster,
       tokenPoster: tokenPoster,
       config: config,
       authorizationServerMetadata: authorizationServerMetadata,
       credentialIssuerIdentifier: issuerMetadata.credentialIssuerIdentifier,
-      dpopConstructor: dpopConstructor
+      dpopConstructor: dpopConstructor,
+      isIPSZflow: isIPSZflow,
+      signerService: signerService
     )
     
     try config.client.ensureSupportedByAuthorizationServer(
@@ -121,7 +134,8 @@ public actor Issuer: IssuerType {
     
     deferredIssuanceRequester = IssuanceRequester(
       issuerMetadata: issuerMetadata,
-      poster: deferredRequesterPoster
+      poster: deferredRequesterPoster,
+      dpopConstructor: dpopConstructor
     )
     
     notifyIssuer = NotifyIssuer(
@@ -146,9 +160,12 @@ public actor Issuer: IssuerType {
     
     let authorizationServerSupportsPar = credentialOffer.authorizationServerMetadata.authorizationServerSupportsPar && config.usePAR
     
+    NobidLogger.debug("VCI: pushAuthorizationCodeRequest: 2: PAR:  authorizationServerSupportsPar=\(authorizationServerSupportsPar); authServerMetadata.supportsPar=\(credentialOffer.authorizationServerMetadata.authorizationServerSupportsPar); config.usePAR=\(config.usePAR)")
+
     let state = StateValue().value
     
     if authorizationServerSupportsPar {
+        NobidLogger.taskSucceed("PAR request identified:  authServerMetadata.supportsPar=\(credentialOffer.authorizationServerMetadata.authorizationServerSupportsPar); config.usePAR=\(config.usePAR)")
       do {
         let resource: String? = issuerMetadata.authorizationServers.map { _ in
           credentialOffer.credentialIssuerIdentifier.url.absoluteString
@@ -184,6 +201,7 @@ public actor Issuer: IssuerType {
         return .failure(ValidationError.error(reason: error.localizedDescription))
       }
     } else {
+        NobidLogger.taskSucceed("Without PAR request identified:  authServerMetadata.supportsPar=\(credentialOffer.authorizationServerMetadata.authorizationServerSupportsPar); config.usePAR=\(config.usePAR)")
       do {
         let result: (
           verifier: PKCEVerifier,
@@ -731,7 +749,9 @@ public extension Issuer {
   static func createDeferredIssuer(
     deferredCredentialEndpoint: CredentialIssuerEndpoint?,
     deferredRequesterPoster: PostingType,
-    config: OpenId4VCIConfig
+    config: OpenId4VCIConfig,
+    isIPSZflow: Bool,
+    signerService: NobidSignerService
   ) throws -> Issuer {
     try Issuer(
       authorizationServerMetadata: .oauth(
@@ -745,7 +765,9 @@ public extension Issuer {
         deferredCredentialEndpoint: deferredCredentialEndpoint
       ),
       config: config,
-      deferredRequesterPoster: deferredRequesterPoster
+      deferredRequesterPoster: deferredRequesterPoster,
+      isIPSZflow: isIPSZflow,
+      signerService: signerService
     )
   }
   

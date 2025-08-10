@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum CredentialIssuerSource {
   case credentialIssuer(CredentialIssuerId)
@@ -63,7 +64,17 @@ public actor CredentialIssuerMetadataResolver: CredentialIssuerMetadataType {
           let url = issuerId.url
               .appendingPathComponent(".well-known")
               .appendingPathComponent("openid-credential-issuer")
-          return await fetcher.fetch(url: url)
+          NobidLogger.taskSucceed("IssuerMetadata request CREATED: url=\(url)")
+          let retVal = await fetcher.fetch(url: url)
+          NobidLogger.success("Step: VCI: issueByDocType: issuerMetadata download DONE (CredentialIssuerMetadataResolver): url=\(url)")
+          switch retVal {
+          case .success(let metaData):
+              NobidLogger.taskSucceed("IssuerMetadata response DECODED")
+          case .failure(let error):
+              NobidLogger.taskFailed("IssuerMetadata response FAILED: error=\(error)")
+          }
+
+          return retVal
       }
   }
 }

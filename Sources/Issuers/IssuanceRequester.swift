@@ -16,6 +16,7 @@
 import Foundation
 import SwiftyJSON
 import JOSESwift
+import nobid_core
 
 public protocol IssuanceRequesterType {
   
@@ -79,17 +80,26 @@ public actor IssuanceRequester: IssuanceRequesterType {
       )
       
       let encodedRequest: [String: Any] = try request.toDictionary().dictionaryValue
+        if encodedRequest.isEmpty {
+            NobidLogger.error("Step: placeIssuanceRequest: Empty encodedRequest")
+        }
+        else {
+            NobidLogger.debug("Step: placeIssuanceRequest: Encoded request: \(encodedRequest)")
+        }
       
+      NobidLogger.taskSucceed("Credential Request CREATED: url=\(endpoint)")
       let response: ResponseWithHeaders<SingleIssuanceSuccessResponse> = try await service.formPost(
         poster: poster,
         url: endpoint,
         headers: authorizationHeader,
         body: encodedRequest
       )
-      
+      NobidLogger.taskSucceed("Credential response DECODED")
+
       return .success(try response.body.toSingleIssuanceResponse())
       
     } catch PostError.useDpopNonce(let nonce) {
+      NobidLogger.taskFailed("Credential Request FAILED: useDpopNonce")
       if retry {
         return try await placeIssuanceRequest(
           accessToken: accessToken,
@@ -102,9 +112,11 @@ public actor IssuanceRequester: IssuanceRequesterType {
       }
       
     } catch PostError.response(let response) {
+        NobidLogger.taskFailed("Credential Request FAILED: error=\(response.toIssuanceError())")
       return .failure(response.toIssuanceError())
       
     } catch PostError.cannotParse(let string) {
+      NobidLogger.taskFailed("Credential Request FAILED: cannotParse")
       switch request {
       case .msoMdoc(let credential):
         switch issuerMetadata.credentialResponseEncryption {
@@ -193,6 +205,7 @@ public actor IssuanceRequester: IssuanceRequesterType {
       }
       
     } catch {
+      NobidLogger.taskFailed("Credential Request FAILED: error=\(error)")
       return .failure(ValidationError.error(reason: error.localizedDescription))
     }
   }

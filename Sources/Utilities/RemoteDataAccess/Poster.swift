@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 // Result type for responses with headers
 public struct ResponseWithHeaders<Response> {
@@ -90,6 +91,7 @@ public protocol PostingType {
 
 public struct Poster: PostingType {
   
+  private var sessionFactory: NobidNetworking = NobidNetworking()
   public var session: Networking
   
   /**
@@ -98,7 +100,7 @@ public struct Poster: PostingType {
   public init(
     session: Networking = URLSession.shared
   ) {
-    self.session = session
+      self.session = sessionFactory.createSession()
   }
   
   /**
@@ -115,6 +117,7 @@ public struct Poster: PostingType {
       let httpResponse = (response as? HTTPURLResponse)
       let statusCode = httpResponse?.statusCode ?? 0
       let headers = httpResponse?.allHeaderFields ?? [:]
+      NobidLogger.logResponse(subject: "NETWORK-OID4VCI", request: request, data: data, response: response)
       
       if statusCode >= HTTPStatusCode.badRequest && statusCode < HTTPStatusCode.internalServerError {
         if let httpResponse,
@@ -139,10 +142,12 @@ public struct Poster: PostingType {
               )
             )
           }
+          NobidLogger.error("[NETWORK-OID4VCI] FAILED(3): object=\(object);")
           return .failure(.response(object))
         }
         
       } else if statusCode >= HTTPStatusCode.internalServerError {
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(4): serverError: statusCode=\(statusCode);")
         return .failure(.serverError)
       }
       
@@ -156,15 +161,27 @@ public struct Poster: PostingType {
         )
       } catch {
         if statusCode == HTTPStatusCode.ok, let string = String(data: data, encoding: .utf8) {
+          // <NOBID> invalid response
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): INVALID RESPONSE FORMAT. Response data can't be parsed into expected JSON;")
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): Request URL: \(request.url?.absoluteString ?? "");")
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): statusCode=\(statusCode);")
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): Response class (JSON format)=\(Response.self);")
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): error=\(error);")
+            NobidLogger.error("[NETWORK-OID4VCI] FAILED(5): res.string=\(string);")
           return .failure(.cannotParse(string))
         } else {
+          NobidLogger.error("[NETWORK-OID4VCI] FAILED(6): networkError: Response data can't be decoded as String NOR parsed as Response.self JSON; Request URL: \(request.url); statusCode=\(statusCode); error=\(error);")
           return .failure(.networkError(error))
         }
       }
       
     } catch let error as NSError {
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(7): Request URL: \(request.url);")
+      NobidLogger.error("[NETWORK-OID4VCI] FAILED(7): networkError: error=\(error);")
       return .failure(.networkError(error))
     } catch {
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(8): Request URL: \(request.url);")
+      NobidLogger.error("[NETWORK-OID4VCI] FAILED(8): networkError: error=\(error);")
       return .failure(.networkError(error))
     }
   }
@@ -181,13 +198,16 @@ public struct Poster: PostingType {
     do {
       let (_, response) = try await self.session.data(for: request)
       let httpResponse = (response as? HTTPURLResponse)
+      NobidLogger.logResponse(subject: "NETWORK-OID4VCI", request: request, data: Data(), response: response)
       
       return .success(httpResponse?.statusCode.isWithinRange(
         HTTPStatusCode.ok...HTTPStatusCode.imUsed
       ) ?? false)
     } catch let error as NSError {
+      NobidLogger.error("[NETWORK-OID4VCI] FAILED(1): networkError: error=\(error);")
       return .failure(.networkError(error))
     } catch {
+      NobidLogger.error("[NETWORK-OID4VCI] FAILED(2): networkError: error=\(error);")
       return .failure(.networkError(error))
     }
   }

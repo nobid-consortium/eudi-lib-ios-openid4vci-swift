@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public struct CredentialIssuerId: Codable, Equatable {
   public let url: URL
@@ -21,6 +22,7 @@ public struct CredentialIssuerId: Codable, Equatable {
   public init(_ string: String) throws {
     if let queryItems = URLComponents(string: string)?.queryItems,
        queryItems.count > 0 {
+        NobidLogger.error("Step: VCI: Credential Offer request: get credentialIssuerId: invalid URL: url=\(string)")
       throw CredentialError.extraneousQueryComponents
     }
     
@@ -29,7 +31,8 @@ public struct CredentialIssuerId: Codable, Equatable {
       validURL.scheme == "https",
       validURL.fragment == nil
     else {
-      throw CredentialError.invalidScheme
+       NobidLogger.error("Step: VCI: Credential Offer request: get credentialIssuerId: invalid URL: either is not HTTPS or has a fragment: url=\(string)")
+       throw CredentialError.invalidScheme
     }
     
     self.url = validURL

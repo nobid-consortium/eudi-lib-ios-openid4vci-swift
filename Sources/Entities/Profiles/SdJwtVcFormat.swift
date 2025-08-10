@@ -16,6 +16,7 @@
 import Foundation
 import SwiftyJSON
 import JOSESwift
+import nobid_core
 
 public struct SdJwtVcFormat: FormatProfile {
   
@@ -329,28 +330,40 @@ public extension SdJwtVcFormat {
     init(json: JSON) throws {
       self.scope = json["scope"].string
       self.vct = json["vct"].string
+        //NobidLogger.dump("CredentialConfiguration.sdJwtVc.decode: 1: json=\(json)")
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 1: scope=\(scope ?? "nil")")
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 1: vct=\(vct ?? "nil")")
       self.cryptographicBindingMethodsSupported = try json["cryptographic_binding_methods_supported"].arrayValue.map {
-        try CryptographicBindingMethod(method: $0.stringValue)
+          NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 2: method=\($0.stringValue)")
+        return try CryptographicBindingMethod(method: $0.stringValue)
       }
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 3: cryptographicBindingMethodsSupported=\(cryptographicBindingMethodsSupported.count)")
       self.credentialSigningAlgValuesSupported = json["credential_signing_alg_values_supported"].arrayValue.map {
         $0.stringValue
       }
-      
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 4: credentialSigningAlgValuesSupported=\(credentialSigningAlgValuesSupported.joined(separator: " "))")
+
       self.proofTypesSupported = json["proof_types_supported"].dictionaryObject?.compactMapValues { values in
+          //NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 5: proof_types_supported=\(values.joined(separator: " "))")
         if let types = values as? [String: Any],
            let algorithms = types["proof_signing_alg_values_supported"] as? [String] {
           return ProofSigningAlgorithmsSupported(algorithms: algorithms)
         }
+          //NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 6:")
         return nil
       }
       
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 7: proofTypesSupported=\(proofTypesSupported?.count ?? 0)")
       self.display = json["display"].arrayValue.map { json in
         Display(json: json)
       }
-      
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 8: display=\(display.count)")
+
       self.credentialDefinition = CredentialDefinition(json: json["credential_definition"])
-      
+        NobidLogger.debug("CredentialConfiguration.sdJwtVc.decode: 9: credentialDefinition=\(credentialDefinition.type)")
+
       self.claims = SdJwtVCMetadataClaims(json: json["claims"])
+        NobidLogger.success("CredentialConfiguration.sdJwtVc.decode: 10: claims=\(claims.count)")
     }
     
     func toIssuanceRequest(

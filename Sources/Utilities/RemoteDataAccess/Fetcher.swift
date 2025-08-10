@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum FetchError: LocalizedError {
   case invalidUrl
@@ -62,6 +63,7 @@ public protocol Fetching {
 
 public struct Fetcher<Element: Decodable>: Fetching {
 
+  private var sessionFactory: NobidNetworking = NobidNetworking()
   public var session: Networking
 
   /**
@@ -70,7 +72,7 @@ public struct Fetcher<Element: Decodable>: Fetching {
   public init(
     session: Networking = URLSession.shared
   ) {
-    self.session = session
+      self.session = sessionFactory.createSession()
   }
 
   /**
@@ -84,6 +86,7 @@ public struct Fetcher<Element: Decodable>: Fetching {
   public func fetch(url: URL) async -> Result<Element, FetchError> {
     do {
       let (data, response) = try await self.session.data(from: url)
+      NobidLogger.logResponse(subject: "NETWORK-OID4VCI", url: url, data: data, response: response)
 
       let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
       if !statusCode.isWithinRange(HTTPStatusCode.ok...HTTPStatusCode.imUsed) {
@@ -94,11 +97,15 @@ public struct Fetcher<Element: Decodable>: Fetching {
       return .success(object)
     } catch let error as NSError {
       if error.domain == NSURLErrorDomain {
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(1) Request URL: \(url);")
         return .failure(.networkError(error))
       } else {
+        // <NOBID> invalid response format: Element.self
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(2) INVALID RESPONSE FORMAT. For valid format, see class: \(Element.self); Request URL: \(url); error=\(error);")
         return .failure(.decodingError(error))
       }
     } catch {
+      NobidLogger.error("[NETWORK-OID4VCI] FAILED(3) Request URL: \(url);")
       return .failure(.decodingError(error))
     }
   }
@@ -106,9 +113,11 @@ public struct Fetcher<Element: Decodable>: Fetching {
   public func fetchString(url: URL) async throws -> Result<String, FetchError> {
     do {
       let (data, response) = try await self.session.data(from: url)
+      NobidLogger.logResponse(subject: "NETWORK-OID4VCI", url: url, data: data, response: response)
 
       let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
       if !statusCode.isWithinRange(HTTPStatusCode.ok...HTTPStatusCode.imUsed) {
+        NobidLogger.error("[NETWORK-OID4VCI] FAILED(1): Invalid status code=\(statusCode); Request URL: \(url);")
         throw FetchError.invalidStatusCode(url, statusCode)
       }
 
@@ -122,6 +131,7 @@ public struct Fetcher<Element: Decodable>: Fetching {
           code: 0,
           userInfo: [NSLocalizedDescriptionKey: "Failed to convert data to string"]
         )
+        NobidLogger.error("FAILED(2): INVALID RESPONSE FORMAT. Response data can't be parsed as string; Request URL: \(url);")
 
         return .failure(.decodingError(error))
       }

@@ -47,11 +47,15 @@ public enum AccessTokenRequestResponse: Codable {
     case authorizationDetails = "authorization_details"
   }
   
+    static func decodeIntOrStringAsInt(from container: KeyedDecodingContainer<CodingKeys>, forKey key: CodingKeys) -> Int? {
+        (try? container.decode(Int.self, forKey: key)) ?? (try? container.decode(String.self, forKey: key)).flatMap(Int.init)
+    }
+    
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     
     if let accessToken = try? container.decode(String.self, forKey: .accessToken),
-       let expiresIn = try? container.decode(Int.self, forKey: .expiresIn) {
+       let expiresIn = try? Self.decodeIntOrStringAsInt(from: container, forKey: .expiresIn) {
       
       let tokenType = try? container.decode(String.self, forKey: .tokenType)
       let refeshToken = try? container.decode(String.self, forKey: .refreshToken)

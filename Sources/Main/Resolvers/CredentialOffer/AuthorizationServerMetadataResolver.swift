@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum URLModificationType {
   case appendPathComponents(String, String)
@@ -81,6 +82,7 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
     // https://example.com/.well-known/oauth-authorization-server/path1/path2
     // We provide a fallback that simply appends the components
     // Note: this fallback mechanism will be removed at a future date
+      var debugInsertedUrl: URL?
     do {
       guard let insertedUrl = modifyURL(
         url: url,
@@ -89,12 +91,16 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
         return nil
       }
       
-      return try await fetcher.fetch(
+      debugInsertedUrl = insertedUrl
+        NobidLogger.taskSucceed("AuthServerMetadata (OIDC) request CREATED: insertedUrl=\(insertedUrl)")
+      let retVal = try await fetcher.fetch(
         url: insertedUrl
       ).get()
-      
+        NobidLogger.taskSucceed("AuthServerMetadata (OIDC) response DECODED")
+      return retVal
     } catch {
-      
+        NobidLogger.taskFailed("AuthServerMetadata (OIDC) request FAILED: error=\(error);")
+
       guard let appendedUrl = modifyURL(
         url: url,
         modificationType: .appendPathComponents(".well-known", "openid-configuration")
@@ -102,9 +108,17 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
         return nil
       }
       
-      return try? await fetcher.fetch(
+        NobidLogger.taskSucceed("AuthServerMetadata (OIDC) request CREATED: appendedUrl=\(appendedUrl)")
+      let retVal = try? await fetcher.fetch(
         url: appendedUrl
       ).get()
+        if let metadata = retVal {
+            NobidLogger.taskSucceed("AuthServerMetadata (OIDC) response DECODED")
+        }
+        else {
+            NobidLogger.taskFailed("AuthServerMetadata (OIDC) request FAILED")
+        }
+        return retVal
     }
   }
   
@@ -117,6 +131,7 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
     //“.well-known/oauth-authorization-server” need to be inserted after removing the path components first. e.g :
     // https://example.com/.well-known/oauth-authorization-server/path1/path2
     // We provide a fallback that simply appends the components
+      var debugInsertedUrl: URL?
     do {
       guard let insertedUrl = modifyURL(
         url: url,
@@ -125,12 +140,16 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
         return nil
       }
       
-      return try await fetcher.fetch(
+      debugInsertedUrl = insertedUrl
+        NobidLogger.taskSucceed("AuthServerMetadata (OAUTH) request CREATED: insertedUrl=\(insertedUrl)")
+      let retVal = try await fetcher.fetch(
         url: insertedUrl
       ).get()
-      
+        NobidLogger.taskSucceed("AuthServerMetadata (OAUTH) response DECODED")
+      return retVal
     } catch {
-      
+        NobidLogger.taskFailed("AuthServerMetadata (OAUTH) request FAILED: error=\(error);")
+
       guard let appendedUrl = modifyURL(
         url: url,
         modificationType: .insertPathComponents(".well-known", "oauth-authorization-server")
@@ -138,9 +157,17 @@ public actor AuthorizationServerMetadataResolver: AuthorizationServerMetadataRes
         return nil
       }
       
-      return try? await fetcher.fetch(
+        NobidLogger.taskSucceed("AuthServerMetadata (OAUTH) request CREATED: appendedUrl=\(appendedUrl)")
+      let retVal = try? await fetcher.fetch(
         url: appendedUrl
       ).get()
+        if let metadata = retVal {
+            NobidLogger.taskSucceed("AuthServerMetadata (OAUTH) response DECODED")
+        }
+        else {
+            NobidLogger.taskFailed("AuthServerMetadata (OAUTH) request FAILED")
+        }
+      return retVal
     }
   }
 }

@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum Grants {
   case authorizationCode(AuthorizationCode)
@@ -93,6 +94,33 @@ extension GrantsDTO {
         )
       )
     }
+      
+//      "grants":{
+//            "urn:ietf:params:oauth:grant-type:pre-authorized_code":{
+//               "pre-authorized_code":"602a1f64-9872-48d7-a898-0b814dc19b67"
+//            }
+//         }
+//
+//      "grants":{
+//                  "urn:ietf:params:oauth:grant-type:pre-authorized_code":{
+//                      "pre-authorized_code": "eyJraWQiOiJkaWQ6a....RsRil",
+//                      "tx_code":{
+//                          "length":4,
+//                          "input_mode":"numeric",
+//                          "description":"Please enter the secret key"
+//                      }
+//                  }
+//
+// this is from https://issuer.eudiw.dev/credential_offer where the credential offer is passed by value
+// no idea why the code is empty and how this works
+//
+//      "grants":{
+//            "authorization_code":{
+//               
+//            }
+//         }
+//
+    NobidLogger.error("Step: VCI: Credential Offer request: domain (CredentialOffer) creation FAILED: Invalid Credential Offer DTO. This is caused by invalid data in the Credential Offer, typicaly missing or invalid grants element. See this log entry for valid samples.")
     throw ValidationError.error(reason: "Invalid Grants DTO")
   }
 }

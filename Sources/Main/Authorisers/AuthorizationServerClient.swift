@@ -15,6 +15,7 @@
  */
 import Foundation
 import SwiftyJSON
+import nobid_core
 
 let OPENID_CREDENTIAL = "openid_credential"
 
@@ -107,7 +108,9 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
   public let authorizationServerMetadata: IdentityAndAccessManagementMetadata
   public let credentialIssuerIdentifier: CredentialIssuerId
   public let dpopConstructor: DPoPConstructorType?
-  
+  public let isIPSZflow: Bool
+  public let signerService: NobidSignerService
+
   static let responseType = "code"
   static let grantAuthorizationCode = "authorization_code"
   static let grantPreauthorizationCode = "urn:ietf:params:oauth:grant-type:pre-authorized_code"
@@ -119,8 +122,11 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
     config: OpenId4VCIConfig,
     authorizationServerMetadata: IdentityAndAccessManagementMetadata,
     credentialIssuerIdentifier: CredentialIssuerId,
-    dpopConstructor: DPoPConstructorType? = nil
+    dpopConstructor: DPoPConstructorType? = nil,
+    isIPSZflow: Bool,
+    signerService: NobidSignerService
   ) throws {
+      NobidLogger.debug("VCI: AuthorizationServerClient.init: 1: ")
     self.service = service
     self.parPoster = parPoster
     self.tokenPoster = tokenPoster
@@ -133,19 +139,25 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
     self.client = config.client
     
     self.dpopConstructor = dpopConstructor
+    self.isIPSZflow = isIPSZflow
+    self.signerService = signerService
     
+      NobidLogger.debug("VCI: AuthorizationServerClient.init: 2: ")
     switch authorizationServerMetadata {
     case .oidc(let data):
       
+        NobidLogger.debug("VCI: AuthorizationServerClient.init: 3: oidc")
       if let tokenEndpoint = data.tokenEndpoint, let url = URL(string: tokenEndpoint) {
         self.tokenEndpoint = url
       } else {
+          NobidLogger.error("VCI: AuthorizationServerClient.init: 4: Invalid token endpoint")
         throw ValidationError.error(reason: "Invalid token endpoint")
       }
       
       if let authorizationEndpoint = data.authorizationEndpoint, let url = URL(string: authorizationEndpoint) {
         self.authorizationEndpoint = url
       } else {
+          NobidLogger.error("VCI: AuthorizationServerClient.init: 5: In valid authorization endpoint")
         throw ValidationError.error(reason: "In valid authorization endpoint")
       }
       
@@ -154,18 +166,22 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       } else {
         self.parEndpoint = nil
       }
-      
+        NobidLogger.debug("VCI: AuthorizationServerClient.init: 6: ")
+
     case .oauth(let data):
       
+        NobidLogger.debug("VCI: AuthorizationServerClient.init: 7: oauth")
       if let tokenEndpoint = data.tokenEndpoint, let url = URL(string: tokenEndpoint) {
         self.tokenEndpoint = url
       } else {
+          NobidLogger.error("VCI: AuthorizationServerClient.init: 8: Invalid token endpoint")
         throw ValidationError.error(reason: "Invalid token endpoint")
       }
       
       if let authorizationEndpoint = data.authorizationEndpoint, let url = URL(string: authorizationEndpoint) {
         self.authorizationEndpoint = url
       } else {
+          NobidLogger.error("VCI: AuthorizationServerClient.init: 9: In valid authorization endpoint")
         throw ValidationError.error(reason: "In valid authorization endpoint")
       }
       
@@ -174,6 +190,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       } else {
         self.parEndpoint = nil
       }
+        NobidLogger.debug("VCI: AuthorizationServerClient.init: 10: ")
     }
   }
   
@@ -193,7 +210,9 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       codeVerifierMethod: CodeChallenge.sha256.rawValue
     )
     
-    let authzRequest = AuthorizationRequest(
+    let authzRequest = AuthorizationRequestFactory.create(
+      isIPSZflow: isIPSZflow,
+      signerService: signerService,
       responseType: Self.responseType,
       clientId: config.client.id,
       redirectUri: config.authFlowRedirectionURI.absoluteString,
@@ -204,13 +223,14 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       codeChallengeMethod: CodeChallenge.sha256.rawValue,
       issuerState: issuerState
     )
-    
+    //NobidLogger.taskSucceed("PKCE: generated code_verifier=\(codeVerifier) and code_challenge=\(authzRequest.codeChallenge)")
+
     guard let urlWithParams = authorizationEndpoint.appendingQueryParameters(
       try authzRequest.toDictionary().convertToDictionaryOfStrings(
         excludingKeys: [
           "credential_configuration_ids",
-          "code_challenge",
-          "code_challenge_method"
+//          "code_challenge",
+//          "code_challenge_method"
         ]
       )
     ) else {
@@ -238,7 +258,9 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
     }
     
     let codeVerifier = PKCEGenerator.codeVerifier() ?? ""
-    let authRequest = AuthorizationRequest(
+    let authRequest = AuthorizationRequestFactory.create(
+      isIPSZflow: isIPSZflow,
+      signerService: signerService,
       responseType: Self.responseType,
       clientId: config.client.id,
       redirectUri: config.authFlowRedirectionURI.absoluteString,
@@ -269,6 +291,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
         dpopNonce: dpopNonce
       )
       
+      NobidLogger.taskSucceed("PAR request CREATED: url=\(parEndpoint)")
       let response: ResponseWithHeaders<PushedAuthorizationRequestResponse> = try await service.formPost(
         poster: parPoster,
         url: parEndpoint,
@@ -278,6 +301,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       
       switch response.body {
       case .success(let requestURI, _):
+        NobidLogger.taskSucceed("PAR response DECODED: requestURI=\(requestURI)")
         let verifier = try PKCEVerifier(
           codeVerifier: codeVerifier,
           codeVerifierMethod: CodeChallenge.sha256.rawValue
@@ -302,12 +326,14 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
         )
         
       case .failure(let error, let errorDescription):
+        NobidLogger.taskFailed("PAR request FAILED: error=\(error); errorDescription=\(errorDescription)")
         throw CredentialIssuanceError.pushedAuthorizationRequestFailed(
           error: error,
           errorDescription: errorDescription
         )
       }
     } catch {
+      NobidLogger.taskFailed("PAR request FAILED: error=\(error);")
       if let postError = error as? PostError {
         switch postError {
         case .useDpopNonce(let nonce):
@@ -370,6 +396,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
         dpopNonce: dpopNonce
       )
       
+      NobidLogger.taskSucceed("Token request CREATED: url=\(tokenEndpoint)")
       let response: ResponseWithHeaders<AccessTokenRequestResponse> = try await service.formPost(
         poster: tokenPoster,
         url: tokenEndpoint,
@@ -379,6 +406,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
       
       switch response.body {
       case .success(let tokenType, let accessToken, let refreshToken, let expiresIn, _, let nonce, _, let identifiers):
+        NobidLogger.taskSucceed("Token response DECODED")
         return .success(
           (
             try .init(
@@ -402,12 +430,14 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
           )
         )
       case .failure(let error, let errorDescription):
+        NobidLogger.taskFailed("Token request FAILED: error=\(error); errorDescription=\(errorDescription)")
         throw CredentialIssuanceError.pushedAuthorizationRequestFailed(
           error: error,
           errorDescription: errorDescription
         )
       }
     } catch {
+      NobidLogger.taskFailed("Token request FAILED: error=\(error);")
       if let postError = error as? PostError {
         switch postError {
         case .useDpopNonce(let nonce):
@@ -558,6 +588,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
           dpopNonce: dpopNonce
         )
         
+        NobidLogger.taskSucceed("Token request CREATED: url=\(tokenEndpoint)")
         let response: ResponseWithHeaders<AccessTokenRequestResponse> = try await service.formPost(
           poster: tokenPoster,
           url: tokenEndpoint,
@@ -567,6 +598,7 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
         
         switch response.body {
         case .success(let tokenType, let accessToken, let refreshToken, let expiresIn, _, let nonce, _, let identifiers):
+          NobidLogger.taskSucceed("Token response DECODED")
           return .success(
             (
               try .init(
@@ -587,12 +619,14 @@ public actor AuthorizationServerClient: AuthorizationServerClientType {
             )
           )
         case .failure(let error, let errorDescription):
+          NobidLogger.taskFailed("Token request FAILED: error=\(error); errorDescription=\(errorDescription)")
           throw CredentialIssuanceError.pushedAuthorizationRequestFailed(
             error: error,
             errorDescription: errorDescription
           )
         }
       } catch {
+        NobidLogger.taskFailed("Token request FAILED: error=\(error);")
         if let postError = error as? PostError {
           switch postError {
           case .useDpopNonce(let nonce):

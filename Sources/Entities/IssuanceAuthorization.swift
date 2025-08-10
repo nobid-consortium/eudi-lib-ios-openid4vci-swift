@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import Foundation
+import nobid_core
 
 public enum IssuanceAuthorization {
   case authorizationCode(authorizationCode: String)
@@ -31,6 +32,7 @@ public extension IssuanceAuthorization {
       throw CredentialError.genericError
     }
     
+    NobidLogger.taskSucceed("case: Authorization flow identified")
     self = .authorizationCode(authorizationCode: authorizationCode)
   }
   
@@ -44,6 +46,7 @@ public extension IssuanceAuthorization {
       throw CredentialError.genericError
     }
     
+      NobidLogger.taskSucceed("case: pre-Authorization flow identified")
     self = .preAuthorizationCode(
       preAuthorizedCode: preAuthorizationCode,
       txCode: txCode

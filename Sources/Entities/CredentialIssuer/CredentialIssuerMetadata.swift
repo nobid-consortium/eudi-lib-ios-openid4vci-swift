@@ -16,6 +16,7 @@
 import Foundation
 import SwiftyJSON
 import JOSESwift
+import nobid_core
 
 public struct CredentialIssuerMetadata: Decodable, Equatable {
   public let credentialIssuerIdentifier: CredentialIssuerId
@@ -92,61 +93,89 @@ public struct CredentialIssuerMetadata: Decodable, Equatable {
     
   // Implement a custom init(from decoder:) method to handle decoding.
   public init(from decoder: Decoder) throws {
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 1")
     let container = try decoder.container(keyedBy: CodingKeys.self)
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 2")
+
     // Decode each property as necessary, handling optionals and conversions.
     credentialIssuerIdentifier = try container.decode(CredentialIssuerId.self, forKey: .credentialIssuerIdentifier)
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 3: credentialIssuerIdentifier=\(credentialIssuerIdentifier)")
+
     let servers = try? container.decode([URL].self, forKey: .authorizationServers)
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 4: servers.count=\(servers?.count ?? 0)")
     authorizationServers = servers ?? [credentialIssuerIdentifier.url]
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 5: authorizationServers.count=\(authorizationServers?.count)")
+
     credentialEndpoint = try container.decode(CredentialIssuerEndpoint.self, forKey: .credentialEndpoint)
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 6: credentialEndpoint=\(credentialEndpoint)")
     deferredCredentialEndpoint = try container.decodeIfPresent(CredentialIssuerEndpoint.self, forKey: .deferredCredentialEndpoint)
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 7: deferredCredentialEndpoint=\(deferredCredentialEndpoint)")
     notificationEndpoint = try container.decodeIfPresent(CredentialIssuerEndpoint.self, forKey: .notificationEndpoint)
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 8: notificationEndpoint=\(notificationEndpoint)")
+
     credentialResponseEncryption = (try? container.decode(CredentialResponseEncryption.self, forKey: .credentialResponseEncryption)) ?? .notRequired
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 9: credentialResponseEncryption=\(credentialResponseEncryption)")
+
     let json = try container.decodeIfPresent(JSON.self, forKey: .credentialConfigurationsSupported) ?? []
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 10: credentialConfigurationsSupported=\(json.dictionary?.keys.joined(separator: ";") ?? "")")
     var mapIdentifierCredential: [CredentialConfigurationIdentifier: CredentialSupported] = [:]
     for (key, value): (String, JSON) in json {
+        NobidLogger.debug("CredentialIssuerMetadata.decode: 11: key=\(key)")
       if let dictionary = value.dictionary,
          let credJson = JSON(rawValue: dictionary) {
         
+          NobidLogger.debug("CredentialIssuerMetadata.decode: 12")
         let credentialIdentifier: CredentialConfigurationIdentifier = try .init(value: key)
+          NobidLogger.debug("CredentialIssuerMetadata.decode: 13: credentialIdentifier=\(credentialIdentifier)")
         guard let format = credJson["format"].string else {
+            NobidLogger.error("CredentialIssuerMetadata.decode: 14: Profile format not found")
           throw ValidationError.error(reason: "Profile format not found")
         }
         
+          NobidLogger.debug("CredentialIssuerMetadata.decode: 15")
         switch format {
         case MsoMdocFormat.FORMAT:
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 16: MsoMdocFormat")
           let profile = try MsoMdocFormat.CredentialConfiguration(json: credJson)
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 17")
           mapIdentifierCredential[credentialIdentifier] = .msoMdoc(profile)
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 18")
         case W3CSignedJwtFormat.FORMAT:
           let profile = try W3CSignedJwtFormat.CredentialConfiguration(json: credJson)
           mapIdentifierCredential[credentialIdentifier] = .w3CSignedJwt(profile)
         case SdJwtVcFormat.FORMAT:
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 19: SdJwtVcFormat")
           let profile = try SdJwtVcFormat.CredentialConfiguration(json: credJson)
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 20")
           mapIdentifierCredential[credentialIdentifier] = .sdJwtVc(profile)
+            NobidLogger.debug("CredentialIssuerMetadata.decode: 21")
         case W3CJsonLdSignedJwtFormat.FORMAT:
           let profile = try W3CJsonLdSignedJwtFormat.CredentialConfiguration(json: credJson)
           mapIdentifierCredential[credentialIdentifier] = .w3CJsonLdSignedJwt(profile)
         case W3CJsonLdDataIntegrityFormat.FORMAT:
           let profile = try W3CJsonLdDataIntegrityFormat.CredentialConfiguration(json: credJson)
           mapIdentifierCredential[credentialIdentifier] = .w3CJsonLdDataIntegrity(profile)
-        default: throw ValidationError.error(reason: "Unknow credential format")
+        default:
+            NobidLogger.error("CredentialIssuerMetadata.decode: Unknow credential format: format=\(format)")
+            throw ValidationError.error(reason: "Unknow credential format")
         }
       }
     }
     
     credentialsSupported = mapIdentifierCredential
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 22: credentialsSupported=\(credentialsSupported.keys.map{$0.value}.joined(separator: ";"))")
+
     display = try container.decodeIfPresent([Display].self, forKey: .display) ?? []
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 23: display=\(display.count)")
+
     signedMetadata = try? container.decodeIfPresent(String.self, forKey: .signedMetadata)
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 24: signedMetadata=\(signedMetadata ?? "")")
+
     credentialIdentifiersSupported = try? container.decodeIfPresent(Bool.self, forKey: .credentialIdentifiersSupported) ?? false
-    
+      NobidLogger.debug("CredentialIssuerMetadata.decode: 25: credentialIdentifiersSupported=\(credentialIdentifiersSupported)")
+
     batchCredentialIssuance = try? container.decodeIfPresent(BatchCredentialIssuance.self, forKey: .batchCredentialIssuance)
+      NobidLogger.success("CredentialIssuerMetadata.decode: 26: batchCredentialIssuance.batchSize=\(batchCredentialIssuance?.batchSize)")
   }
   
   public static func == (lhs: CredentialIssuerMetadata, rhs: CredentialIssuerMetadata) -> Bool {

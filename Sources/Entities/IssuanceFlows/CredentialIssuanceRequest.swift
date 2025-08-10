@@ -16,6 +16,7 @@
 import Foundation
 import JOSESwift
 import SwiftyJSON
+import nobid_core
 
 public let FORMAT_MSO_MDOC = "mso_mdoc"
 public let FORMAT_SD_JWT_VC = "vc+sd-jwt"
@@ -163,6 +164,7 @@ public extension SingleCredential {
       }
     case .sdJwtVc(let credential):
       let proofOrProofs = credential.proofs.proofOrProofs()
+      NobidLogger.debug("Step: placeIssuanceRequest: proofOrProofs: \(proofOrProofs)")
       switch credential.requestedCredentialResponseEncryption {
       case .notRequested:
         if let identifier = credential.credentialIdentifier {
@@ -256,6 +258,9 @@ private extension JSON {
   
   static func createFrom(proofOrProofs: (Proof?, ProofsTO?), dictionary: [String: Any?]) throws -> JSON {
     var json = Self.toJSON(proofOrProofs)
+      if json == nil {
+          NobidLogger.error("Step: placeIssuanceRequest: SingleCredential.toDictionary: FAILED: proofOrProofs may not be EMPTY")
+      }
     try json?.merge(with: JSON(
       dictionary.compactMapValues { $0 }
     ))
