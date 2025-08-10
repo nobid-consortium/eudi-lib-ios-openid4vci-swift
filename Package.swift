@@ -13,6 +13,7 @@ let package = Package(
     ),
   ],
   dependencies: [
+    .package(url: "https://github.com/nobid-consortium/nobid-eudi-lib-ios-core-swift", from: "0.0.1"),
     .package(url: "https://github.com/SwiftyJSON/SwiftyJSON.git", from: "5.0.1"),
     .package(url: "https://github.com/scinfu/SwiftSoup.git", from: "2.6.0"),
     .package(
@@ -24,6 +25,7 @@ let package = Package(
     .target(
       name: "OpenID4VCI",
       dependencies: [
+        .product(name: "nobid-core", package: "nobid-eudi-lib-ios-core-swift"),
         .product(
           name: "SwiftyJSON",
           package: "SwiftyJSON"
@@ -42,6 +44,7 @@ let package = Package(
       name: "OpenID4VCITests",
       dependencies: [
         "OpenID4VCI",
+        .product(name: "nobid-core", package: "nobid-eudi-lib-ios-core-swift"),
         .product(
           name: "SwiftyJSON",
           package: "SwiftyJSON"
